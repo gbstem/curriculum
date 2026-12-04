@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Montserrat&family=Space+Mono&display=swap');
 @import 'tailwindcss';
 
 /* Lesson pages and the editor need wider breakpoints than this in a few spots: see `narrow`. */
@@ -13,8 +12,9 @@
  */
 @theme {
   --font-sans: Arial, Helvetica, sans-serif;
-  --font-montserrat: 'Montserrat', sans-serif;
-  --font-space-mono: 'Space Mono', monospace;
+  /* The --font-next-* families are loaded in app/layout.tsx. */
+  --font-montserrat: var(--font-next-montserrat), sans-serif;
+  --font-space-mono: var(--font-next-space-mono), monospace;
   --font-mono: SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 
   /* Bootstrap's breakpoints rather than Tailwind's defaults (640/768/1024/1280/1536). */

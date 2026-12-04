@@ -12,6 +12,10 @@ It is a verbatim copy of admin's `src/lib/data/courses.json`. **Never hand-edit 
 
 The entry point is `proxy.ts` (exported as `proxy`, with its own `matcher`), the convention for current Next.js versions. To change auth/session gating, edit `proxy.ts`; don't create a `middleware.ts`.
 
+## Security headers live in `lib/security-headers.ts`
+
+`proxy.ts` sends a Content-Security-Policy with a fresh nonce on every request, so the root layout renders every page per request (`await connection()`); don't make a page static. Only same-origin scripts, fonts and API calls are allowed (fonts come from `next/font`; lesson images may be any `https:` URL). A new third-party script, font, frame or API, or a browser feature such as the camera or clipboard API, must be allowed there first. Cypress fails any test that triggers a violation.
+
 ## Auth is a 2-role session cookie, and every Server Action re-checks it
 
 `lib/session.ts` defines `SessionData { username, role: 'viewer' | 'editor', isLoggedIn }` in an iron-session cookie (`gbstem_session`, 7-day TTL). The two accounts, `viewer` and `editor`, are checked against `NEXT_CURRICULUM_VIEWER_ACCESS_PASSWORD` / `NEXT_CURRICULUM_EDITOR_ACCESS_PASSWORD` in `app/api/auth/route.ts`. `proxy.ts` redirects unauthenticated requests to `/login` and calls `session.save()` on every authenticated request, so an active user's session slides and never expires. **The client-side `useSession` hook (`lib/useSession.tsx`) is UI-only: every Server Action in `app/actions.ts` must re-check `session.role` (`checkEditorAuth`/`checkViewerAuth`) before touching Firestore.**
