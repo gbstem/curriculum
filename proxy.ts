@@ -1,11 +1,23 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getIronSession } from 'iron-session';
+import { contentSecurityPolicy, createNonce } from '@/lib/security-headers';
 import { SessionData } from '@/lib/session';
 import { sessionOptions } from '@/lib/sessionOptions';
 
 export async function proxy(req: NextRequest) {
-  const res = NextResponse.next();
+  // Next.js takes the nonce for its scripts from the request header; the browser enforces the
+  // response header (lib/security-headers.ts).
+  const policy = contentSecurityPolicy(createNonce());
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set('Content-Security-Policy', policy);
+  const res = NextResponse.next({ request: { headers: requestHeaders } });
+  res.headers.set('Content-Security-Policy', policy);
+  const redirectTo = (url: URL) => {
+    const redirect = NextResponse.redirect(url);
+    redirect.headers.set('Content-Security-Policy', policy);
+    return redirect;
+  };
   const session = await getIronSession<SessionData>(req, res, sessionOptions);
 
   const { pathname } = req.nextUrl;
@@ -28,7 +40,7 @@ export async function proxy(req: NextRequest) {
     if (destination !== '/') {
       loginUrl.searchParams.set('redirect', destination);
     }
-    return NextResponse.redirect(loginUrl);
+    return redirectTo(loginUrl);
   }
 
   // Redirect to the originally-requested destination (or home) if logged in
@@ -40,7 +52,7 @@ export async function proxy(req: NextRequest) {
       redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')
         ? redirectParam
         : '/';
-    return NextResponse.redirect(new URL(destination, req.url));
+    return redirectTo(new URL(destination, req.url));
   }
 
   // Extend the session duration if user is active (sliding session), but

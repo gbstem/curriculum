@@ -497,3 +497,23 @@ _Execute these steps for **Lesson 1** of any selected course (e.g., `/cs/scratch
   - On Lesson 3001, the `<img>`, `<script>`, and `<svg>` elements are absent from the rendered page entirely (not merely hidden), and none of `onerror`, `onload`, or the script's `alert(` text survive anywhere in the rendered markup.
   - On Lesson 3002, the link's display text renders as plain text, but no `<a>` element and no `javascript:` scheme ever reach the DOM.
   - On Lesson 3003, the `<h1>` and `<strong>` tags render as real elements (not stripped to plain text), and the Google link renders as a normal clickable anchor with its `https://` href intact.
+
+---
+
+### Section J: Security Headers
+
+**Note**: `cypress/support/e2e.ts` also fails every test in the suite that triggers a Content-Security-Policy violation, and `cypress.config.ts` stops Cypress from stripping the policy. Run against a production build (`yarn build && yarn cypress:run`) to test the production policy.
+
+#### Test Case 17: Verify Security Headers and Script Blocking
+
+- **Description**: Every response carries the headers from `lib/security-headers.ts`, every script on a page carries that request's nonce, and an injected script doesn't run.
+- **Steps**:
+  1. Request `/login`, `/cs` while signed out, and `/images/penguin.png`, and inspect the response headers.
+  2. Sign in as an Editor and request `/`, `/cs/scratch1A` and a page that doesn't exist.
+  3. On the home page, add an `<img>` with an `onerror` handler from the browser console.
+  4. Open **"Add New Lesson"** on `/cs/scratch1A`, type a remote `https:` image and a `scratch` code block, then open the **Insert Code Block** dialog. Close without saving.
+- **Expected Results (Assertions)**:
+  - Pages and redirects carry a `Content-Security-Policy` with a script nonce; all responses carry `Permissions-Policy`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-Content-Type-Options: nosniff`.
+  - Every `<script>` tag on each page carries that response's nonce.
+  - The injected handler is blocked and never runs.
+  - The image and the Scratch blocks render in the preview, and the console shows no policy violations.

@@ -3,8 +3,12 @@
 // would otherwise strip these implementations and make every call return undefined.
 jest.mock('next/server', () => ({
   NextResponse: {
-    next: () => ({ type: 'next' }),
-    redirect: (url: URL) => ({ type: 'redirect', url: url.toString() }),
+    next: (init?: { request: { headers: Headers } }) => ({
+      type: 'next',
+      requestHeaders: init?.request.headers,
+      headers: new Headers(),
+    }),
+    redirect: (url: URL) => ({ type: 'redirect', url: url.toString(), headers: new Headers() }),
   },
 }));
 
@@ -21,9 +25,7 @@ function makeRequest(pathAndQuery: string, headers: Record<string, string> = {})
   return {
     nextUrl: { pathname, search, searchParams },
     url,
-    headers: {
-      get: (name: string) => headers[name.toLowerCase()] ?? null,
-    },
+    headers: new Headers(headers),
   } as unknown as import('next/server').NextRequest;
 }
 
@@ -113,5 +115,24 @@ describe('proxy middleware', () => {
     const result = await proxy(makeRequest('/cs', { 'next-url': '/' }));
     expect(result).toMatchObject({ type: 'next' });
     expect(mockSession.save).not.toHaveBeenCalled();
+  });
+
+  it('sends the same fresh nonce policy to Next.js (request) and the browser (response)', async () => {
+    mockSession.isLoggedIn = true;
+    const first = (await proxy(makeRequest('/cs'))) as any;
+    const second = (await proxy(makeRequest('/cs'))) as any;
+    const policy = first.headers.get('Content-Security-Policy');
+    expect(policy).toMatch(/script-src 'nonce-[A-Za-z0-9+/]+=*' 'strict-dynamic'/);
+    expect(first.requestHeaders.get('Content-Security-Policy')).toBe(policy);
+    expect(second.headers.get('Content-Security-Policy')).not.toBe(policy);
+  });
+
+  it.each([
+    ['a redirect to /login', '/cs'],
+    ['the login page', '/login'],
+    ['an API route', '/api/auth'],
+  ])('sends the policy on %s', async (_name, path) => {
+    const result = (await proxy(makeRequest(path))) as any;
+    expect(result.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
   });
 });

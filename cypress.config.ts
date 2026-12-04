@@ -21,6 +21,8 @@ export default defineConfig({
     baseUrl: 'http://localhost:3000',
     // Don't allow using the deprecated, insecure Cypress environment setup.
     allowCypressEnv: false,
+    // Cypress strips these from the Content-Security-Policy unless told to keep them.
+    experimentalCspAllowList: ['default-src', 'script-src', 'form-action'],
     scrollBehavior: 'center',
     viewportWidth: 1920,
     viewportHeight: 1080,

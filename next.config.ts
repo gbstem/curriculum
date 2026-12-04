@@ -1,6 +1,9 @@
 import type { NextConfig } from 'next';
+import { STATIC_SECURITY_HEADERS } from './lib/security-headers';
 
 const nextConfig: NextConfig = {
+  /* The Content-Security-Policy is set per request in proxy.ts */
+  headers: async () => [{ source: '/(.*)', headers: STATIC_SECURITY_HEADERS }],
   /* Image optimization settings for Vercel next/image */
   images: {
     unoptimized: process.env.NODE_ENV === 'development',
