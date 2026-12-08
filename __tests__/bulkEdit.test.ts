@@ -1,13 +1,13 @@
+import { describe, test, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import { getCourseToTrackMap, runBulkEdit } from '../scripts/bulk-edit';
 
 describe('bulk-edit.ts script', () => {
-  let consoleLogSpy: jest.SpyInstance;
-  let consoleWarnSpy: jest.SpyInstance;
+  let consoleLogSpy: MockInstance;
+  let consoleWarnSpy: MockInstance;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
-    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -26,9 +26,9 @@ describe('bulk-edit.ts script', () => {
   });
 
   test('filters out orphaned lessons and calls editFn for valid track lessons', async () => {
-    const fakeAdd = jest.fn().mockResolvedValue({ id: 'v123' });
-    const fakeUpdate = jest.fn().mockResolvedValue(undefined);
-    const fakeDoc = jest.fn(() => ({ update: fakeUpdate }));
+    const fakeAdd = vi.fn(async () => ({ id: 'v123' }));
+    const fakeUpdate = vi.fn(async () => undefined);
+    const fakeDoc = vi.fn(() => ({ update: fakeUpdate }));
 
     const mockDocs = [
       {
@@ -61,10 +61,10 @@ describe('bulk-edit.ts script', () => {
     ];
 
     const mockDb: any = {
-      collection: jest.fn((colName: string) => {
+      collection: vi.fn((colName: string) => {
         if (colName === 'curriculum') {
           return {
-            get: jest.fn().mockResolvedValue(mockDocs),
+            get: vi.fn(async () => mockDocs),
             doc: fakeDoc,
           };
         }
@@ -77,8 +77,13 @@ describe('bulk-edit.ts script', () => {
       }),
     };
 
-    const editFn = jest.fn<string | null, [string, string, number, string]>(
-      (trackId, courseId, _lessonNumber, content) => {
+    const editFn = vi.fn(
+      (
+        _trackId: string,
+        courseId: string,
+        _lessonNumber: number,
+        content: string
+      ): string | null => {
         if (courseId === 'scratch1A') {
           return content + ' [updated]';
         }
@@ -116,9 +121,9 @@ describe('bulk-edit.ts script', () => {
   });
 
   test('performs Firestore writes when dryRun is false', async () => {
-    const fakeAdd = jest.fn().mockResolvedValue({ id: 'v123' });
-    const fakeUpdate = jest.fn().mockResolvedValue(undefined);
-    const fakeDoc = jest.fn(() => ({ update: fakeUpdate }));
+    const fakeAdd = vi.fn(async () => ({ id: 'v123' }));
+    const fakeUpdate = vi.fn(async () => undefined);
+    const fakeDoc = vi.fn(() => ({ update: fakeUpdate }));
 
     const mockDocs = [
       {
@@ -134,10 +139,10 @@ describe('bulk-edit.ts script', () => {
     ];
 
     const mockDb: any = {
-      collection: jest.fn((colName: string) => {
+      collection: vi.fn((colName: string) => {
         if (colName === 'curriculum') {
           return {
-            get: jest.fn().mockResolvedValue(mockDocs),
+            get: vi.fn(async () => mockDocs),
             doc: fakeDoc,
           };
         }
@@ -150,7 +155,7 @@ describe('bulk-edit.ts script', () => {
       }),
     };
 
-    const editFn = jest.fn().mockReturnValue('New python code');
+    const editFn = vi.fn(() => 'New python code');
 
     const result = await runBulkEdit({
       editFn,
@@ -182,9 +187,9 @@ describe('bulk-edit.ts script', () => {
   });
 
   test('skips Firestore writes when dryRun is true', async () => {
-    const fakeAdd = jest.fn().mockResolvedValue({ id: 'v123' });
-    const fakeUpdate = jest.fn().mockResolvedValue(undefined);
-    const fakeDoc = jest.fn(() => ({ update: fakeUpdate }));
+    const fakeAdd = vi.fn(async () => ({ id: 'v123' }));
+    const fakeUpdate = vi.fn(async () => undefined);
+    const fakeDoc = vi.fn(() => ({ update: fakeUpdate }));
 
     const mockDocs = [
       {
@@ -199,10 +204,10 @@ describe('bulk-edit.ts script', () => {
     ];
 
     const mockDb: any = {
-      collection: jest.fn((colName: string) => {
+      collection: vi.fn((colName: string) => {
         if (colName === 'curriculum') {
           return {
-            get: jest.fn().mockResolvedValue(mockDocs),
+            get: vi.fn(async () => mockDocs),
             doc: fakeDoc,
           };
         }
@@ -215,7 +220,7 @@ describe('bulk-edit.ts script', () => {
       }),
     };
 
-    const editFn = jest.fn().mockReturnValue('Updated python content');
+    const editFn = vi.fn(() => 'Updated python content');
 
     const result = await runBulkEdit({
       editFn,

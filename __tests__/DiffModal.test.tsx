@@ -1,18 +1,19 @@
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import DiffModal from '../app/components/DiffModal';
 
-// Mock react-diff-viewer to simplify the test and avoid layout/DOM measuring issues in Jest/JSDOM
-jest.mock('react-diff-viewer', () => {
-  return function MockDiffViewer({ oldValue, newValue }: any) {
+// Mock react-diff-viewer to simplify the test and avoid layout/DOM measuring issues in JSDOM
+vi.mock('react-diff-viewer', () => ({
+  default: function MockDiffViewer({ oldValue, newValue }: any) {
     return (
       <div data-testid="diff-viewer">
         <div>Old: {oldValue}</div>
         <div>New: {newValue}</div>
       </div>
     );
-  };
-});
+  },
+}));
 
 describe('DiffModal component', () => {
   it('returns null when version is null', () => {

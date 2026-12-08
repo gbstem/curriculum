@@ -1,9 +1,10 @@
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import CodeBlockModal from '../app/components/CodeBlockModal';
 
-// Mock react-syntax-highlighter to avoid style resolution issues in Jest
-jest.mock('react-syntax-highlighter', () => ({
+// Mock react-syntax-highlighter to avoid style resolution issues in tests
+vi.mock('react-syntax-highlighter', () => ({
   Prism: function MockSyntaxHighlighter({ children }: any) {
     return <pre data-testid="syntax-highlighter">{children}</pre>;
   },
@@ -23,8 +24,8 @@ describe('CodeBlockModal component', () => {
   });
 
   it('enables the insert button when code is typed and calls onInsert', () => {
-    const mockOnInsert = jest.fn();
-    const mockOnHide = jest.fn();
+    const mockOnInsert = vi.fn();
+    const mockOnHide = vi.fn();
 
     render(<CodeBlockModal show={true} onHide={mockOnHide} onInsert={mockOnInsert} />);
 
@@ -55,7 +56,7 @@ describe('CodeBlockModal component', () => {
   });
 
   it('calls onHide when cancel button is clicked', () => {
-    const mockOnHide = jest.fn();
+    const mockOnHide = vi.fn();
     render(<CodeBlockModal show={true} onHide={mockOnHide} onInsert={() => {}} />);
 
     const cancelBtn = screen.getByRole('button', { name: 'Cancel' });

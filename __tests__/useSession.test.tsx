@@ -1,10 +1,11 @@
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { navigateTo } from '../lib/navigation';
 import { SessionProvider, useSession } from '../lib/useSession';
 
-jest.mock('../lib/navigation', () => ({
-  navigateTo: jest.fn(),
+vi.mock('../lib/navigation', () => ({
+  navigateTo: vi.fn(),
 }));
 
 const TestComponent = () => {
@@ -28,8 +29,7 @@ describe('SessionProvider and useSession hook', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
-    jest.resetAllMocks();
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
   });
 
   afterEach(() => {
@@ -43,7 +43,7 @@ describe('SessionProvider and useSession hook', () => {
       isLoggedIn: true,
     };
 
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => mockSession,
     });
@@ -66,7 +66,7 @@ describe('SessionProvider and useSession hook', () => {
   });
 
   it('handles failed session fetch gracefully', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: false,
     });
 
@@ -89,7 +89,7 @@ describe('SessionProvider and useSession hook', () => {
       isLoggedIn: true,
     };
 
-    (global.fetch as jest.Mock)
+    (global.fetch as Mock)
       .mockResolvedValueOnce({
         ok: true,
         json: async () => mockSession,

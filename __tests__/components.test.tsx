@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { tracks } from '../app/data/tracks';
@@ -174,16 +175,12 @@ describe('Home page component', () => {
 
 describe('TrackPage dynamic page component', () => {
   let mockTrackParam = 'cs';
-  let reactUseSpy: jest.SpyInstance;
 
-  beforeAll(() => {
-    reactUseSpy = jest.spyOn(React, 'use').mockImplementation(() => ({
+  // beforeEach, not beforeAll: `restoreMocks` undoes every spy before each test.
+  beforeEach(() => {
+    vi.spyOn(React, 'use').mockImplementation(() => ({
       track: mockTrackParam,
     }));
-  });
-
-  afterAll(() => {
-    reactUseSpy.mockRestore();
   });
 
   it('renders valid track page content correctly', async () => {

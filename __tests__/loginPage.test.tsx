@@ -1,12 +1,13 @@
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import LoginPage from '../app/login/page';
 
 // Mock useRouter/useSearchParams from next/navigation
-const mockPush = jest.fn();
-const mockRefresh = jest.fn();
+const mockPush = vi.fn();
+const mockRefresh = vi.fn();
 let mockSearchParams = new URLSearchParams();
-jest.mock('next/navigation', () => ({
+vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: mockPush,
     refresh: mockRefresh,
@@ -18,8 +19,7 @@ describe('LoginPage component', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
-    jest.resetAllMocks();
-    global.fetch = jest.fn();
+    global.fetch = vi.fn();
     mockSearchParams = new URLSearchParams();
   });
 
@@ -37,7 +37,7 @@ describe('LoginPage component', () => {
   });
 
   it('submits login request successfully and redirects', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ username: 'editor', role: 'editor', isLoggedIn: true }),
     });
@@ -71,7 +71,7 @@ describe('LoginPage component', () => {
 
   it('redirects to the ?redirect destination after a successful login', async () => {
     mockSearchParams = new URLSearchParams('redirect=%2Fcs%2Fscratch1A');
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ username: 'viewer', role: 'viewer', isLoggedIn: true }),
     });
@@ -87,7 +87,7 @@ describe('LoginPage component', () => {
 
   it('ignores a protocol-relative ?redirect destination and falls back to home', async () => {
     mockSearchParams = new URLSearchParams('redirect=%2F%2Fevil.example.com');
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ username: 'viewer', role: 'viewer', isLoggedIn: true }),
     });
@@ -102,7 +102,7 @@ describe('LoginPage component', () => {
   });
 
   it('handles failed login and displays error message', async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as Mock).mockResolvedValueOnce({
       ok: false,
       json: async () => ({ error: 'Incorrect password' }),
     });

@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import CourseLessonsPage from '../app/[track]/[course]/page';
@@ -5,25 +6,22 @@ import { getCurriculumByCourse, saveCurriculum } from '../app/services/curriculu
 
 // Mock the router params dynamically
 let mockParams = { track: 'cs', course: 'scratch1A' };
-jest.mock('react', () => {
-  const originalReact = jest.requireActual('react');
-  return {
-    ...originalReact,
-    use: (_promise: any) => {
-      return mockParams;
-    },
-  };
+vi.mock('react', async () => {
+  const originalReact = await vi.importActual<typeof import('react')>('react');
+  const use = (_promise: any) => mockParams;
+  // The page calls `React.use(params)`, so the default export needs it too.
+  return { ...originalReact, default: { ...originalReact, use }, use };
 });
 
 // Mock curriculumService functions
-jest.mock('../app/services/curriculumService', () => ({
-  getCurriculumByCourse: jest.fn(),
-  saveCurriculum: jest.fn(),
+vi.mock('../app/services/curriculumService', () => ({
+  getCurriculumByCourse: vi.fn(),
+  saveCurriculum: vi.fn(),
 }));
 
 // Mock EditorModal component to avoid complexity in this test
-jest.mock('../app/components/EditorModal', () => {
-  return function MockEditorModal({ show, onHide, onSave }: any) {
+vi.mock('../app/components/EditorModal', () => ({
+  default: function MockEditorModal({ show, onHide, onSave }: any) {
     if (!show) return null;
     return (
       <div data-testid="editor-modal">
@@ -33,8 +31,8 @@ jest.mock('../app/components/EditorModal', () => {
         </button>
       </div>
     );
-  };
-});
+  },
+}));
 
 // Simple Error Boundary for testing throwing components
 class TestErrorBoundary extends React.Component<
@@ -84,12 +82,11 @@ describe('CourseLessonsPage component', () => {
   ];
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockParams = { track: 'cs', course: 'scratch1A' };
   });
 
   it('renders loading spinner initially', async () => {
-    (getCurriculumByCourse as jest.Mock).mockReturnValue(new Promise(() => {})); // Never resolves
+    (getCurriculumByCourse as Mock).mockReturnValue(new Promise(() => {})); // Never resolves
     const params = Promise.resolve({ track: 'cs', course: 'scratch1A' });
     render(<CourseLessonsPage params={params} />);
 
@@ -97,7 +94,7 @@ describe('CourseLessonsPage component', () => {
   });
 
   it('renders loaded lessons correctly', async () => {
-    (getCurriculumByCourse as jest.Mock).mockResolvedValue(dummyLessons);
+    (getCurriculumByCourse as Mock).mockResolvedValue(dummyLessons);
     const params = Promise.resolve({ track: 'cs', course: 'scratch1A' });
     render(<CourseLessonsPage params={params} />);
 
@@ -108,7 +105,7 @@ describe('CourseLessonsPage component', () => {
   });
 
   it('shows empty state when no lessons are found', async () => {
-    (getCurriculumByCourse as jest.Mock).mockResolvedValue([]);
+    (getCurriculumByCourse as Mock).mockResolvedValue([]);
     const params = Promise.resolve({ track: 'cs', course: 'scratch1A' });
     render(<CourseLessonsPage params={params} />);
 
@@ -117,7 +114,7 @@ describe('CourseLessonsPage component', () => {
   });
 
   it('opens editor modal when Add New Lesson is clicked and saves', async () => {
-    (getCurriculumByCourse as jest.Mock).mockResolvedValue(dummyLessons);
+    (getCurriculumByCourse as Mock).mockResolvedValue(dummyLessons);
     const params = Promise.resolve({ track: 'cs', course: 'scratch1A' });
     render(<CourseLessonsPage params={params} />);
 
@@ -131,7 +128,7 @@ describe('CourseLessonsPage component', () => {
     expect(screen.getByTestId('editor-modal')).toBeInTheDocument();
 
     // Click save in mocked modal
-    (saveCurriculum as jest.Mock).mockResolvedValueOnce('new-doc-id');
+    (saveCurriculum as Mock).mockResolvedValueOnce('new-doc-id');
     const saveBtn = screen.getByRole('button', { name: 'Save' });
     fireEvent.click(saveBtn);
 
@@ -142,9 +139,7 @@ describe('CourseLessonsPage component', () => {
   });
 
   it('renders error alert when loading fails', async () => {
-    (getCurriculumByCourse as jest.Mock).mockRejectedValueOnce(
-      new Error('Firestore network error')
-    );
+    (getCurriculumByCourse as Mock).mockRejectedValueOnce(new Error('Firestore network error'));
     const params = Promise.resolve({ track: 'cs', course: 'scratch1A' });
 
     render(
@@ -172,7 +167,7 @@ describe('CourseLessonsPage component', () => {
 
   it('shows a link to the fall course when the spring course is empty but the fall course has lessons', async () => {
     mockParams = { track: 'cs', course: 'scratch1B' };
-    (getCurriculumByCourse as jest.Mock).mockImplementation((course: string) =>
+    (getCurriculumByCourse as Mock).mockImplementation((course: string) =>
       Promise.resolve(course === 'scratch1A' ? dummyLessons : [])
     );
     const params = Promise.resolve({ track: 'cs', course: 'scratch1B' });
@@ -187,7 +182,7 @@ describe('CourseLessonsPage component', () => {
 
   it('does not show a fall course link when the fall course is also empty', async () => {
     mockParams = { track: 'cs', course: 'scratch1B' };
-    (getCurriculumByCourse as jest.Mock).mockResolvedValue([]);
+    (getCurriculumByCourse as Mock).mockResolvedValue([]);
     const params = Promise.resolve({ track: 'cs', course: 'scratch1B' });
     render(<CourseLessonsPage params={params} />);
 
@@ -196,7 +191,7 @@ describe('CourseLessonsPage component', () => {
   });
 
   it('does not attempt a fall course lookup for a fall ("A") course', async () => {
-    (getCurriculumByCourse as jest.Mock).mockResolvedValue([]);
+    (getCurriculumByCourse as Mock).mockResolvedValue([]);
     const params = Promise.resolve({ track: 'cs', course: 'scratch1A' });
     render(<CourseLessonsPage params={params} />);
 

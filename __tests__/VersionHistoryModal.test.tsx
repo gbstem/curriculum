@@ -1,20 +1,17 @@
+import { describe, it, expect, vi, type Mock } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import VersionHistoryModal from '../app/components/VersionHistoryModal';
 import { getVersionHistory } from '../app/services/curriculumService';
 
 // Mock the services and actions
-jest.mock('../app/services/curriculumService', () => ({
-  getVersionHistory: jest.fn(),
-  restoreVersion: jest.fn(),
+vi.mock('../app/services/curriculumService', () => ({
+  getVersionHistory: vi.fn(),
+  restoreVersion: vi.fn(),
 }));
 
-jest.mock('../app/actions', () => ({}));
+vi.mock('../app/actions', () => ({}));
 
 describe('VersionHistoryModal component', () => {
-  beforeEach(() => {
-    jest.resetAllMocks();
-  });
-
   it('does not render when show is false', () => {
     render(
       <VersionHistoryModal show={false} onHide={() => {}} course="scratch1A" lessonNumber={0} />
@@ -45,7 +42,7 @@ describe('VersionHistoryModal component', () => {
         versionNumber: 1,
       },
     ];
-    (getVersionHistory as jest.Mock).mockResolvedValueOnce(mockVersions);
+    (getVersionHistory as Mock).mockResolvedValueOnce(mockVersions);
 
     render(
       <VersionHistoryModal show={true} onHide={() => {}} course="scratch1A" lessonNumber={0} />
@@ -63,7 +60,7 @@ describe('VersionHistoryModal component', () => {
   });
 
   it('renders and displays empty state message when no history is found', async () => {
-    (getVersionHistory as jest.Mock).mockResolvedValueOnce([]);
+    (getVersionHistory as Mock).mockResolvedValueOnce([]);
 
     render(
       <VersionHistoryModal show={true} onHide={() => {}} course="scratch1A" lessonNumber={0} />
@@ -76,7 +73,7 @@ describe('VersionHistoryModal component', () => {
   });
 
   it('renders and displays error message when service throws an error', async () => {
-    (getVersionHistory as jest.Mock).mockRejectedValueOnce(new Error('Fetch failed'));
+    (getVersionHistory as Mock).mockRejectedValueOnce(new Error('Fetch failed'));
 
     render(
       <VersionHistoryModal show={true} onHide={() => {}} course="scratch1A" lessonNumber={0} />
