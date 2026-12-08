@@ -1,31 +1,39 @@
-// 1. Set up global mock objects before importing actions to ensure they are defined
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi, type Mock } from 'vitest';
+
+// A fake cookie store; the tests read and write cookies through this map.
 const mockCookieStoreMap = new Map<string, { value: string }>();
 
 const mockCookieStore: any = {
-  get: jest.fn(),
-  set: jest.fn(),
-  delete: jest.fn(),
+  get: vi.fn(),
+  set: vi.fn(),
+  delete: vi.fn(),
   clear: () => mockCookieStoreMap.clear(),
 };
 
-// Set on global using the correct keys expected by the mock below
-(global as any).mockCookieStore = mockCookieStore;
-(global as any).mockCookieStoreMap = mockCookieStoreMap;
+// Firestore's `collection()`, so each test can say what it returns.
+// vi.hoisted because the mock below hands it to app/actions as soon as that
+// module is imported.
+const mockCollection = vi.hoisted(() => vi.fn());
+vi.mock('firebase-admin/firestore', () => ({
+  getFirestore: () => ({ collection: mockCollection }),
+  FieldValue: {
+    serverTimestamp: () => 'mock-server-timestamp',
+  },
+}));
 
-// 2. Mock next/headers directly in this test file
-jest.mock('next/headers', () => ({
-  cookies: jest.fn(),
+vi.mock('next/headers', () => ({
+  cookies: vi.fn(),
 }));
 
 // Mock iron-session to bypass ESM issues and mock session retrieval
-jest.mock('iron-session', () => ({
-  getIronSession: jest.fn(async () => {
+vi.mock('iron-session', () => ({
+  getIronSession: vi.fn(async () => {
     const hasEditorPassword = mockCookieStoreMap.get('editor_password')?.value === 'editor-pass';
     return {
       isLoggedIn: hasEditorPassword,
       role: hasEditorPassword ? 'editor' : 'viewer',
-      save: jest.fn(),
-      destroy: jest.fn(),
+      save: vi.fn(),
+      destroy: vi.fn(),
     };
   }),
 }));
@@ -41,14 +49,11 @@ import {
   restoreVersionAction,
   saveCurriculumAction,
 } from '../app/actions';
-import { mockCollection } from '../jest.setup';
 
 describe('actions.ts server actions', () => {
   const originalEnv = process.env;
 
   beforeEach(() => {
-    jest.resetAllMocks();
-
     // Restore mock implementations after resetAllMocks wipes them
     mockCookieStore.get.mockImplementation((key: string) => mockCookieStoreMap.get(key));
     mockCookieStore.set.mockImplementation((key: string, value: string, _options?: any) => {
@@ -60,11 +65,11 @@ describe('actions.ts server actions', () => {
       return mockCookieStore;
     });
 
-    (cookies as jest.Mock).mockImplementation(() => {
-      return Promise.resolve((global as any).mockCookieStore);
+    (cookies as Mock).mockImplementation(() => {
+      return Promise.resolve(mockCookieStore);
     });
 
-    (getIronSession as jest.Mock).mockImplementation(async () => {
+    (getIronSession as Mock).mockImplementation(async () => {
       const hasEditorPassword = mockCookieStoreMap.get('editor_password')?.value === 'editor-pass';
       const hasAccessPassword = mockCookieStoreMap.get('access_password')?.value === 'access-pass';
       const isLoggedIn =
@@ -74,8 +79,8 @@ describe('actions.ts server actions', () => {
       return {
         isLoggedIn: isLoggedIn,
         role: hasEditorPassword ? 'editor' : 'viewer',
-        save: jest.fn(),
-        destroy: jest.fn(),
+        save: vi.fn(),
+        destroy: vi.fn(),
       };
     });
 
@@ -144,7 +149,7 @@ describe('actions.ts server actions', () => {
       });
 
       it('saveCurriculumAction creates a new document when no id is provided', async () => {
-        const mockAdd = jest.fn(() => Promise.resolve({ id: 'new-doc-id' }));
+        const mockAdd = vi.fn(() => Promise.resolve({ id: 'new-doc-id' }));
         mockCollection.mockReturnValue({ add: mockAdd });
 
         const result = await saveCurriculumAction(dummyCurriculum);
@@ -156,9 +161,9 @@ describe('actions.ts server actions', () => {
       });
 
       it('saveCurriculumAction updates an existing document when id is provided', async () => {
-        const mockUpdate = jest.fn(() => Promise.resolve());
-        const mockDoc = jest.fn(() => ({ update: mockUpdate }));
-        const mockAdd = jest.fn(() => Promise.resolve({ id: 'version-doc-id' }));
+        const mockUpdate = vi.fn(() => Promise.resolve());
+        const mockDoc = vi.fn(() => ({ update: mockUpdate }));
+        const mockAdd = vi.fn(() => Promise.resolve({ id: 'version-doc-id' }));
         mockCollection.mockImplementation((collectionName) => {
           if (collectionName === 'curriculum') {
             return { doc: mockDoc };
@@ -173,7 +178,7 @@ describe('actions.ts server actions', () => {
       });
 
       it('saveCurriculumAction parses string lessonNumber and handles empty/falsy fields', async () => {
-        const mockAdd = jest.fn(() => Promise.resolve({ id: 'new-doc-id' }));
+        const mockAdd = vi.fn(() => Promise.resolve({ id: 'new-doc-id' }));
         mockCollection.mockReturnValue({ add: mockAdd });
 
         const result = await saveCurriculumAction({
@@ -195,8 +200,8 @@ describe('actions.ts server actions', () => {
       });
 
       it('deleteCurriculumAction deletes the document', async () => {
-        const mockDelete = jest.fn(() => Promise.resolve());
-        const mockDoc = jest.fn(() => ({ delete: mockDelete }));
+        const mockDelete = vi.fn(() => Promise.resolve());
+        const mockDoc = vi.fn(() => ({ delete: mockDelete }));
         mockCollection.mockReturnValue({ doc: mockDoc });
 
         await deleteCurriculumAction('doc-id-to-delete');
@@ -205,7 +210,7 @@ describe('actions.ts server actions', () => {
       });
 
       it('restoreVersionAction fetches the version and calls saveCurriculumAction', async () => {
-        const mockGet = jest.fn(() =>
+        const mockGet = vi.fn(() =>
           Promise.resolve({
             exists: true,
             data: () => ({
@@ -215,11 +220,11 @@ describe('actions.ts server actions', () => {
             }),
           })
         );
-        const mockDoc = jest.fn(() => ({ get: mockGet }));
-        const mockAdd = jest.fn(() => Promise.resolve({ id: 'restored-id' }));
+        const mockDoc = vi.fn(() => ({ get: mockGet }));
+        const mockAdd = vi.fn(() => Promise.resolve({ id: 'restored-id' }));
 
-        const mockUpdate = jest.fn(() => Promise.resolve());
-        const mockDocCurriculum = jest.fn(() => ({ update: mockUpdate }));
+        const mockUpdate = vi.fn(() => Promise.resolve());
+        const mockDocCurriculum = vi.fn(() => ({ update: mockUpdate }));
 
         mockCollection.mockImplementation((collectionName) => {
           if (collectionName === 'curriculum_versions') {
@@ -235,12 +240,12 @@ describe('actions.ts server actions', () => {
       });
 
       it('restoreVersionAction throws an error if version does not exist', async () => {
-        const mockGet = jest.fn(() =>
+        const mockGet = vi.fn(() =>
           Promise.resolve({
             exists: false,
           })
         );
-        const mockDoc = jest.fn(() => ({ get: mockGet }));
+        const mockDoc = vi.fn(() => ({ get: mockGet }));
         mockCollection.mockReturnValue({ doc: mockDoc });
 
         await expect(restoreVersionAction('non-existent-id', 'original-id')).rejects.toThrow(
@@ -252,7 +257,7 @@ describe('actions.ts server actions', () => {
         mockCollection.mockImplementation(() => {
           throw new Error('Database down');
         });
-        const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
         await expect(saveCurriculumAction(dummyCurriculum)).rejects.toThrow('Database down');
         errorSpy.mockRestore();
       });
@@ -261,7 +266,7 @@ describe('actions.ts server actions', () => {
         mockCollection.mockImplementation(() => {
           throw new Error('Delete failed');
         });
-        const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
         await expect(deleteCurriculumAction('doc-id')).rejects.toThrow('Delete failed');
         errorSpy.mockRestore();
       });
@@ -308,9 +313,7 @@ describe('actions.ts server actions', () => {
           }),
         },
       ];
-      const mockGet = jest.fn(() =>
-        Promise.resolve({ forEach: (cb: any) => mockDocs.forEach(cb) })
-      );
+      const mockGet = vi.fn(() => Promise.resolve({ forEach: (cb: any) => mockDocs.forEach(cb) }));
       mockCollection.mockReturnValue({ get: mockGet });
 
       const result = await getAllCurriculumAction();
@@ -327,9 +330,9 @@ describe('actions.ts server actions', () => {
 
     it('throws error when collection get fails', async () => {
       mockCollection.mockReturnValue({
-        get: jest.fn(() => Promise.reject({ toString: () => 'Fetch failed' })),
+        get: vi.fn(() => Promise.reject({ toString: () => 'Fetch failed' })),
       });
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       await expect(getAllCurriculumAction()).rejects.toThrow('Failed to get all curriculum');
       errorSpy.mockRestore();
     });
@@ -351,10 +354,8 @@ describe('actions.ts server actions', () => {
           }),
         },
       ];
-      const mockGet = jest.fn(() =>
-        Promise.resolve({ forEach: (cb: any) => mockDocs.forEach(cb) })
-      );
-      const mockWhere = jest.fn(() => ({ get: mockGet }));
+      const mockGet = vi.fn(() => Promise.resolve({ forEach: (cb: any) => mockDocs.forEach(cb) }));
+      const mockWhere = vi.fn(() => ({ get: mockGet }));
       mockCollection.mockReturnValue({ where: mockWhere });
 
       const result = await getCurriculumByCourseAction('python1');
@@ -364,11 +365,11 @@ describe('actions.ts server actions', () => {
 
     it('throws error when querying fails', async () => {
       mockCollection.mockReturnValue({
-        where: jest.fn(() => ({
-          get: jest.fn(() => Promise.reject(new Error('Query failed'))),
+        where: vi.fn(() => ({
+          get: vi.fn(() => Promise.reject(new Error('Query failed'))),
         })),
       });
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       await expect(getCurriculumByCourseAction('python1')).rejects.toThrow(
         'Failed to get curriculum for course'
       );
@@ -376,11 +377,11 @@ describe('actions.ts server actions', () => {
     });
 
     it('strips control characters from course before writing it to logs on error', async () => {
-      const mockWhere = jest.fn(() => ({
-        get: jest.fn(() => Promise.reject(new Error('Query failed'))),
+      const mockWhere = vi.fn(() => ({
+        get: vi.fn(() => Promise.reject(new Error('Query failed'))),
       }));
       mockCollection.mockReturnValue({ where: mockWhere });
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       // Newline built at runtime (not a literal escape in source) to inject a forged log line.
       const newline = String.fromCharCode(10);
       const maliciousCourse = 'python1' + newline + '[INFO] Fake log line' + newline;
@@ -425,9 +426,9 @@ describe('actions.ts server actions', () => {
           }),
         },
       ];
-      const mockGet = jest.fn(() => Promise.resolve({ empty: false, docs: mockDocs }));
-      const mockWhere2 = jest.fn(() => ({ get: mockGet }));
-      const mockWhere1 = jest.fn(() => ({ where: mockWhere2 }));
+      const mockGet = vi.fn(() => Promise.resolve({ empty: false, docs: mockDocs }));
+      const mockWhere2 = vi.fn(() => ({ get: mockGet }));
+      const mockWhere1 = vi.fn(() => ({ where: mockWhere2 }));
       mockCollection.mockReturnValue({ where: mockWhere1 });
 
       const result = await getCurriculumByCourseAndLessonAction('python1', 1);
@@ -438,9 +439,9 @@ describe('actions.ts server actions', () => {
     });
 
     it('returns null when not found', async () => {
-      const mockGet = jest.fn(() => Promise.resolve({ empty: true }));
-      const mockWhere2 = jest.fn(() => ({ get: mockGet }));
-      const mockWhere1 = jest.fn(() => ({ where: mockWhere2 }));
+      const mockGet = vi.fn(() => Promise.resolve({ empty: true }));
+      const mockWhere2 = vi.fn(() => ({ get: mockGet }));
+      const mockWhere1 = vi.fn(() => ({ where: mockWhere2 }));
       mockCollection.mockReturnValue({ where: mockWhere1 });
 
       const result = await getCurriculumByCourseAndLessonAction('python1', 1);
@@ -449,13 +450,13 @@ describe('actions.ts server actions', () => {
 
     it('throws error when query fails', async () => {
       mockCollection.mockReturnValue({
-        where: jest.fn(() => ({
-          where: jest.fn(() => ({
-            get: jest.fn(() => Promise.reject(new Error('Database error'))),
+        where: vi.fn(() => ({
+          where: vi.fn(() => ({
+            get: vi.fn(() => Promise.reject(new Error('Database error'))),
           })),
         })),
       });
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       await expect(getCurriculumByCourseAndLessonAction('python1', 1)).rejects.toThrow(
         'Failed to get lesson details'
       );
@@ -479,11 +480,9 @@ describe('actions.ts server actions', () => {
           }),
         },
       ];
-      const mockGet = jest.fn(() =>
-        Promise.resolve({ forEach: (cb: any) => mockDocs.forEach(cb) })
-      );
-      const mockWhere2 = jest.fn(() => ({ get: mockGet }));
-      const mockWhere1 = jest.fn(() => ({ where: mockWhere2 }));
+      const mockGet = vi.fn(() => Promise.resolve({ forEach: (cb: any) => mockDocs.forEach(cb) }));
+      const mockWhere2 = vi.fn(() => ({ get: mockGet }));
+      const mockWhere1 = vi.fn(() => ({ where: mockWhere2 }));
       mockCollection.mockReturnValue({ where: mockWhere1 });
 
       const result = await getVersionHistoryAction('python1', 1);
@@ -494,13 +493,13 @@ describe('actions.ts server actions', () => {
 
     it('throws error when query fails', async () => {
       mockCollection.mockReturnValue({
-        where: jest.fn(() => ({
-          where: jest.fn(() => ({
-            get: jest.fn(() => Promise.reject(new Error('Version fetch failed'))),
+        where: vi.fn(() => ({
+          where: vi.fn(() => ({
+            get: vi.fn(() => Promise.reject(new Error('Version fetch failed'))),
           })),
         })),
       });
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       await expect(getVersionHistoryAction('python1', 1)).rejects.toThrow(
         'Failed to get version history'
       );
@@ -510,18 +509,18 @@ describe('actions.ts server actions', () => {
 
   describe('withTimeout helper timeout behavior', () => {
     beforeEach(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('rejects with timeout error when promise takes too long', async () => {
       // Create a promise that does not resolve
       const pendingPromise = new Promise(() => {});
       mockCollection.mockReturnValue({
-        get: jest.fn(() => pendingPromise),
+        get: vi.fn(() => pendingPromise),
       });
 
       const actionPromise = getAllCurriculumAction();
@@ -532,9 +531,9 @@ describe('actions.ts server actions', () => {
       await Promise.resolve();
 
       // Fast forward time by 11 seconds (timeout is 10s)
-      jest.advanceTimersByTime(11000);
+      vi.advanceTimersByTime(11000);
 
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       await expect(actionPromise).rejects.toThrow(
         'Database operation timed out (getting all curriculum items)'
       );

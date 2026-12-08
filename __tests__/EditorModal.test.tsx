@@ -1,25 +1,38 @@
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  beforeAll,
+  vi,
+  type Mock,
+  type MockInstance,
+} from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import EditorModal from '../app/components/EditorModal';
 import { deleteCurriculum } from '../app/services/curriculumService';
 import { navigateTo } from '@/lib/navigation';
 
-// Mock next/dynamic so MDEditor renders synchronously in Jest as a controlled textarea
-jest.mock('next/dynamic', () => () => {
-  return function MockMDEditor(props: any) {
-    return (
-      <textarea
-        data-testid="md-editor"
-        placeholder="Enter lesson content in Markdown format..."
-        value={props.value || ''}
-        onChange={(e) => props.onChange && props.onChange(e.target.value)}
-      />
-    );
-  };
-});
+// Mock next/dynamic so MDEditor renders synchronously in tests as a controlled textarea
+vi.mock('next/dynamic', () => ({
+  default: () => {
+    return function MockMDEditor(props: any) {
+      return (
+        <textarea
+          data-testid="md-editor"
+          placeholder="Enter lesson content in Markdown format..."
+          value={props.value || ''}
+          onChange={(e) => props.onChange && props.onChange(e.target.value)}
+        />
+      );
+    };
+  },
+}));
 
 // Mock @uiw/react-md-editor
-jest.mock('@uiw/react-md-editor', () => ({
+vi.mock('@uiw/react-md-editor', () => ({
   __esModule: true,
   default: function MockMDEditor(props: any) {
     return (
@@ -34,18 +47,18 @@ jest.mock('@uiw/react-md-editor', () => ({
 }));
 
 // Mock curriculumService
-jest.mock('../app/services/curriculumService', () => ({
-  deleteCurriculum: jest.fn(),
+vi.mock('../app/services/curriculumService', () => ({
+  deleteCurriculum: vi.fn(),
 }));
 
 // Mock navigation utility
-jest.mock('@/lib/navigation', () => ({
-  reloadPage: jest.fn(),
-  navigateTo: jest.fn(),
+vi.mock('@/lib/navigation', () => ({
+  reloadPage: vi.fn(),
+  navigateTo: vi.fn(),
 }));
 
 // Mock react-syntax-highlighter to simplify rendering and avoid ESM parsing issues in JSDOM
-jest.mock('react-syntax-highlighter', () => ({
+vi.mock('react-syntax-highlighter', () => ({
   Prism: function MockSyntaxHighlighter({ children, language }: any) {
     return (
       <pre data-testid="syntax-highlighter" data-language={language}>
@@ -56,26 +69,26 @@ jest.mock('react-syntax-highlighter', () => ({
 }));
 
 // Mock scratchblocks-react to simplify rendering Scratch blocks
-jest.mock('scratchblocks-react', () => {
-  return function MockScratchBlocks({ children }: any) {
+vi.mock('scratchblocks-react', () => ({
+  default: function MockScratchBlocks({ children }: any) {
     return <div data-testid="scratch-blocks">{children}</div>;
-  };
-});
+  },
+}));
 
 // Setup mutable role mock for useSession
 let mockRole = 'editor';
-jest.mock('@/lib/useSession', () => ({
+vi.mock('@/lib/useSession', () => ({
   useSession: () => ({
     session: { role: mockRole, isLoggedIn: true, username: mockRole },
     loading: false,
-    logout: jest.fn(),
-    refreshSession: jest.fn(),
+    logout: vi.fn(),
+    refreshSession: vi.fn(),
   }),
 }));
 
 describe('EditorModal component', () => {
-  const mockOnSave = jest.fn();
-  const mockOnHide = jest.fn();
+  const mockOnSave = vi.fn();
+  const mockOnHide = vi.fn();
   const dummyCurriculum = {
     id: 'lesson-1',
     title: 'Lesson 1',
@@ -84,7 +97,7 @@ describe('EditorModal component', () => {
     content: 'Content for lesson 1',
   };
 
-  let confirmSpy: jest.SpyInstance;
+  let confirmSpy: MockInstance;
 
   beforeAll(() => {
     // Set the path to simulate editing a lesson on the lesson details page
@@ -92,9 +105,8 @@ describe('EditorModal component', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockRole = 'editor';
-    confirmSpy = jest.spyOn(window, 'confirm').mockImplementation(() => true);
+    confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => true);
   });
 
   afterEach(() => {
@@ -152,7 +164,7 @@ describe('EditorModal component', () => {
 
   it('asks for confirmation when Delete is clicked and proceeds if confirmed', async () => {
     confirmSpy.mockReturnValueOnce(true);
-    (deleteCurriculum as jest.Mock).mockResolvedValueOnce(undefined);
+    (deleteCurriculum as Mock).mockResolvedValueOnce(undefined);
 
     render(
       <EditorModal

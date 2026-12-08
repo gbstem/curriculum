@@ -1,8 +1,9 @@
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { RenderContent } from '../app/components/renderContent';
 
 // Mock react-syntax-highlighter to simplify rendering in JSDOM
-jest.mock('react-syntax-highlighter', () => ({
+vi.mock('react-syntax-highlighter', () => ({
   Prism: function MockSyntaxHighlighter({ children, language }: any) {
     return (
       <pre data-testid="syntax-highlighter" data-language={language}>
@@ -13,11 +14,11 @@ jest.mock('react-syntax-highlighter', () => ({
 }));
 
 // Mock scratchblocks-react to simplify rendering Scratch blocks
-jest.mock('scratchblocks-react', () => {
-  return function MockScratchBlocks({ children }: any) {
+vi.mock('scratchblocks-react', () => ({
+  default: function MockScratchBlocks({ children }: any) {
     return <div data-testid="scratch-blocks">{children}</div>;
-  };
-});
+  },
+}));
 
 describe('RenderContent component', () => {
   it('renders nothing when content is empty', () => {

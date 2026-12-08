@@ -1,5 +1,7 @@
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
+
 // Mock next/server to avoid importing real web spec extensions in Node environment
-jest.mock('next/server', () => ({
+vi.mock('next/server', () => ({
   NextRequest: class {},
   NextResponse: {
     json: (body: any, init?: any) => {
@@ -16,35 +18,33 @@ import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
 
 // Mock next/headers
-jest.mock('next/headers', () => ({
-  cookies: jest.fn(),
+vi.mock('next/headers', () => ({
+  cookies: vi.fn(),
 }));
 
 // Mock iron-session
-jest.mock('iron-session', () => ({
-  getIronSession: jest.fn(),
+vi.mock('iron-session', () => ({
+  getIronSession: vi.fn(),
 }));
 
 describe('Auth API Routes', () => {
   let mockSession: any;
 
   beforeEach(() => {
-    jest.resetAllMocks();
-
     mockSession = {
       isLoggedIn: false,
       username: '',
       role: 'viewer',
-      save: jest.fn(),
-      destroy: jest.fn(),
+      save: vi.fn(),
+      destroy: vi.fn(),
     };
 
-    (cookies as jest.Mock).mockResolvedValue({
-      get: jest.fn(),
-      set: jest.fn(),
+    (cookies as Mock).mockResolvedValue({
+      get: vi.fn(),
+      set: vi.fn(),
     });
 
-    (getIronSession as jest.Mock).mockResolvedValue(mockSession);
+    (getIronSession as Mock).mockResolvedValue(mockSession);
 
     process.env.NEXT_CURRICULUM_VIEWER_ACCESS_PASSWORD = 'viewer-password';
     process.env.NEXT_CURRICULUM_EDITOR_ACCESS_PASSWORD = 'editor-password';

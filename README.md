@@ -24,7 +24,7 @@ This project relies on several key modern web technologies:
 - **[TypeScript](https://www.typescriptlang.org/)**: A strongly typed programming language that builds on JavaScript, giving you better tooling and strict type-checking at any scale.
 - **[Tailwind CSS](https://tailwindcss.com/)**: A utility-first CSS framework packed with classes that can be composed to build any design, directly in your markup.
 - **[Headless UI](https://headlessui.com/)**: Unstyled, accessible interactive components (the navigation `Menu` and every `Dialog`), styled with the same Tailwind classes as everything else.
-- **[Jest](https://jestjs.io/) & [React Testing Library](https://testing-library.com/)**: Our primary testing suite. We use Jest to write unit tests for components to ensure they render properly and maintain high code coverage, preventing regressions as the codebase is passed between different high school maintainers.
+- **[Vitest](https://vitest.dev/) & [React Testing Library](https://testing-library.com/)**: Our unit test runner (see [Writing unit tests](#writing-unit-tests)). We write unit tests for components to ensure they render properly and maintain high code coverage, preventing regressions as the codebase is passed between different high school maintainers.
 - **[Cypress](https://www.cypress.io/)**: Used for end-to-end integration tests, ensuring the live site functions correctly in a real browser.
 - **[iron-session](https://github.com/vvo/iron-session)**: Used for secure, stateless, and encrypted session management. Cookies are encrypted on the server side and decrypted automatically.
 - **[react-syntax-highlighter](https://github.com/react-syntax-highlighter/react-syntax-highlighter)**: Used to render formatted code snippets with robust syntax highlighting in curriculum views and code block creation modal previews.
@@ -147,6 +147,24 @@ yarn start
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result for `yarn dev` or `yarn start`. You can start editing any page or component, and when running in `yarn dev` mode, your changes will be reflected in the browser automatically.
 
+### Writing unit tests
+
+Unit tests live in `__tests__/` and run with [Vitest](https://vitest.dev/), configured in `vitest.config.mts`.
+
+```bash
+yarn test                                 # run every unit test once
+npx vitest                                # watch mode: re-runs the affected tests as you save
+npx vitest run __tests__/courses.test.ts  # just one file
+```
+
+The setup favours tests a newcomer can read and trust over raw speed:
+
+- **Nothing is global.** Each file imports what it uses: `import { describe, it, expect, vi } from 'vitest'`.
+- **Every test starts with fresh mocks.** Before each test, Vitest clears every mock's recorded calls, resets `vi.fn()`s to the implementation they were created with, and puts back anything replaced with `vi.spyOn`, `vi.stubGlobal` or `vi.stubEnv`. One test's `mockReturnValue` can't leak into the next, and you don't need `vi.clearAllMocks()` in a `beforeEach`. The flip side is that behaviour a mock should always have belongs in `vi.fn(impl)` or in a `beforeEach`, never in a `.mockReturnValue(...)` at the top of the file, which is wiped before the first test.
+- **`vi.mock(...)` runs before your imports**, wherever it is written in the file, so the module under test only ever sees the mock. A variable that a mock factory uses straight away must be created with `vi.hoisted(() => ...)` (see `__tests__/actions.test.ts`). A module's default export goes under a `default` key: `vi.mock('./Thing', () => ({ default: FakeThing }))`.
+- **Mocks every test needs** (the Firebase SDKs, the syntax highlighter's styles) and the cleanup that empties the page after each test live in `__tests__/setup.ts`.
+- Vitest throws if code reads an export that a `vi.mock` factory didn't define. The error names the missing export, which you can add to the factory.
+
 ## Updating Dependencies
 
 It is important to periodically update the project's dependencies to address security vulnerabilities, receive bug fixes, improve performance, and keep up with the latest Next.js and React features. Since this project is maintained by a rotating group of students, regular updates prevent the codebase from falling behind or becoming incompatible with modern deployment platforms like Vercel.
@@ -204,8 +222,7 @@ Below is an alphabetical list of the top-level directories and significant confi
 - **`.husky/`**: Configuration for Husky, managing Git hooks like pre-commit formatting and linting.
 - **`.next/`**: Automatically generated directory containing Next.js build output, route manifests, and cache.
 - **`.vscode/`**: Contains Visual Studio Code workspace configuration settings, recommended extensions, and tasks.
-- **`__mocks__/`**: Contains mock implementations for unit testing (e.g., mock Next.js headers).
-- **`__tests__/`**: Contains all of our Jest unit tests. Tests are organized generally by route or component domain (e.g. `actions.test.ts`, `EditorModal.test.tsx`).
+- **`__tests__/`**: Contains all of our Vitest unit tests, plus `setup.ts`, which runs before each test file and holds the mocks every test needs. Tests are organized generally by route or component domain (e.g. `actions.test.ts`, `EditorModal.test.tsx`).
 - **`app/`**: The core Next.js App Router directory. This handles the application's URL routing. Includes the `app/components/` subdirectory for reusable React UI components (like `EditorModal.tsx`, `renderContent.tsx`).
 - **`cypress/`**: Contains our Cypress end-to-end integration tests and configurations, verifying the live site functions correctly in a real browser.
 - **`lib/`**: Contains library utilities and centralized static data constants (like session configuration and iron-session helper definitions, and the security response headers in `security-headers.ts`).
@@ -228,8 +245,6 @@ Below is an alphabetical list of the top-level directories and significant confi
 - **`firebase.json`**: Configuration for local Firebase Emulator Suite ports and services.
 - **`FIREBASE_SETUP.md`**: Setup guide for configuring Cloud Firestore and authentication for the curriculum editing system.
 - **`firestore.rules`**: Firebase security rules defining read/write permissions for the Cloud Firestore database.
-- **`jest.config.ts`**: The configuration file for our Jest testing environment, specifically tailored to work alongside Next.js.
-- **`jest.setup.ts`**: Initial setup code that runs before our Jest tests, importing tools like `@testing-library/jest-dom` for custom DOM matchers.
 - **`LICENSE.md`**: License terms under which this project's code is distributed.
 - **`next-env.d.ts`**: Automatically generated TypeScript declaration file that ensures the Next.js types are picked up by the compiler. Do not edit manually.
 - **`next.config.ts`**: General Next.js build and server configuration file.
@@ -237,6 +252,7 @@ Below is an alphabetical list of the top-level directories and significant confi
 - **`postcss.config.mjs`**: Configuration for PostCSS, typically used for transforming CSS with plugins.
 - **`proxy.ts`**: Next.js middleware file for authentication, sliding session gating, and the per-request Content-Security-Policy.
 - **`README.md`**: You are reading this file! It contains the project's onboarding documentation.
+- **`vitest.config.mts`**: The unit test configuration. Next.js builds the app itself, so Vitest is the only thing that reads it.
 - **`TEST_PLAN.md`**: Detailed markdown document describing the manual and Cypress automated E2E test scenarios.
 - **`tsconfig.json`**: Configuration settings for the TypeScript compiler, including our path aliases (like `@/` mapping to the root).
 - **`yarn.lock`**: An automatically generated file that locks down the exact versions of dependencies used, ensuring that all developers have identical, reproducible environments.

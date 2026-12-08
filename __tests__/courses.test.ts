@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import courses from '../app/data/courses.json';
 import { tracks } from '../app/data/tracks';
 

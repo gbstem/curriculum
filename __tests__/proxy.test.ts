@@ -1,7 +1,9 @@
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
+
 // Mock next/server to avoid importing real web spec extensions in Node environment.
-// Plain functions, not jest.fn(...): beforeEach calls jest.resetAllMocks(), which
+// Plain functions, not vi.fn(...): beforeEach calls vi.resetAllMocks(), which
 // would otherwise strip these implementations and make every call return undefined.
-jest.mock('next/server', () => ({
+vi.mock('next/server', () => ({
   NextResponse: {
     next: (init?: { request: { headers: Headers } }) => ({
       type: 'next',
@@ -15,8 +17,8 @@ jest.mock('next/server', () => ({
 import { proxy } from '../proxy';
 import { getIronSession } from 'iron-session';
 
-jest.mock('iron-session', () => ({
-  getIronSession: jest.fn(),
+vi.mock('iron-session', () => ({
+  getIronSession: vi.fn(),
 }));
 
 function makeRequest(pathAndQuery: string, headers: Record<string, string> = {}) {
@@ -30,12 +32,11 @@ function makeRequest(pathAndQuery: string, headers: Record<string, string> = {})
 }
 
 describe('proxy middleware', () => {
-  let mockSession: { isLoggedIn: boolean; save: jest.Mock };
+  let mockSession: { isLoggedIn: boolean; save: Mock };
 
   beforeEach(() => {
-    jest.resetAllMocks();
-    mockSession = { isLoggedIn: false, save: jest.fn() };
-    (getIronSession as jest.Mock).mockResolvedValue(mockSession);
+    mockSession = { isLoggedIn: false, save: vi.fn() };
+    (getIronSession as Mock).mockResolvedValue(mockSession);
   });
 
   it('redirects to /login when not logged in and not already on /login', async () => {

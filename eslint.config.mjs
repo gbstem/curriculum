@@ -4,7 +4,7 @@ import nextTs from 'eslint-config-next/typescript';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 import cypress from 'eslint-plugin-cypress';
 import tailwindcss from 'eslint-plugin-tailwindcss';
-import jest from 'eslint-plugin-jest';
+import vitest from '@vitest/eslint-plugin';
 import testingLibrary from 'eslint-plugin-testing-library';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
@@ -89,13 +89,13 @@ const eslintConfig = defineConfig([
   // configs' rules assume their respective globals/APIs are in scope, which
   // is only true under this tree.
   {
-    ...jest.configs['flat/recommended'],
+    ...vitest.configs.recommended,
     files: ['__tests__/**/*.ts', '__tests__/**/*.tsx'],
     rules: {
-      ...jest.configs['flat/recommended'].rules,
+      ...vitest.configs.recommended.rules,
       // The rule only recognizes literal `expect(...)` calls, so it can't see
       // into this codebase's local assertion helpers.
-      'jest/expect-expect': ['warn', { assertFunctionNames: ['expect', 'expect*', 'assert*'] }],
+      'vitest/expect-expect': ['warn', { assertFunctionNames: ['expect', 'expect*', 'assert*'] }],
     },
   },
   {
