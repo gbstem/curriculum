@@ -63,7 +63,7 @@
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-tailwindcss": "^4.4.0",
     "eslint-plugin-testing-library": "^7.16.3",
-    "firebase-tools": "^15.40.0",
+    "firebase-tools": "^16.0.1",
     "husky": "^9.1.7",
     "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
